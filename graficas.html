@@ -1,0 +1,928 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Visualización animada de los datos anonimizados de población, situación laboral y edad.">
+  <meta name="theme-color" content="#101116">
+  <title>Datos en movimiento | Gráficas</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --background: #101116;
+      --surface: rgba(26, 27, 35, 0.82);
+      --surface-raised: #20212b;
+      --text: #f3f0e9;
+      --muted: #9b9ba8;
+      --line: rgba(255, 255, 255, 0.1);
+      --accent: #d7ad72;
+      --violet: #9a8bdf;
+      --blue: #76a7cb;
+      --green: #9bbd9a;
+      --serif: Georgia, "Times New Roman", serif;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      margin: 0;
+      overflow-x: hidden;
+      color: var(--text);
+      background:
+        radial-gradient(ellipse at 75% 4%, rgba(119, 90, 147, 0.15), transparent 34rem),
+        radial-gradient(ellipse at 4% 37%, rgba(93, 121, 145, 0.1), transparent 30rem),
+        var(--background);
+      font-family: Arial, Helvetica, sans-serif;
+      line-height: 1.6;
+    }
+
+    a {
+      color: inherit;
+    }
+
+    button {
+      font: inherit;
+    }
+
+    .topbar {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 1.25rem clamp(1.25rem, 5vw, 4.5rem);
+      border-bottom: 1px solid var(--line);
+    }
+
+    .wordmark {
+      color: var(--text);
+      font-family: var(--serif);
+      font-size: 1.05rem;
+      font-style: italic;
+      text-decoration: none;
+    }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 1.5rem;
+      color: var(--muted);
+      font-size: 0.78rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .topbar-right a {
+      text-decoration: none;
+      transition: color 180ms ease;
+    }
+
+    .topbar-right a:hover,
+    .topbar-right a:focus-visible {
+      color: var(--accent);
+    }
+
+    .live-dot {
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      margin-right: 0.5rem;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 12px rgba(155, 189, 154, 0.7);
+    }
+
+    main {
+      width: min(1190px, calc(100% - 3rem));
+      margin: 0 auto;
+    }
+
+    .hero {
+      position: relative;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: end;
+      gap: 2rem;
+      min-height: 365px;
+      padding: clamp(4.5rem, 10vw, 8rem) 0 3.25rem;
+    }
+
+    .hero::after {
+      position: absolute;
+      top: 17%;
+      right: 4%;
+      z-index: -1;
+      width: min(34vw, 390px);
+      aspect-ratio: 1;
+      border: 1px solid rgba(215, 173, 114, 0.12);
+      border-radius: 50%;
+      content: "";
+      box-shadow: 0 0 100px rgba(154, 139, 223, 0.08), inset 0 0 90px rgba(215, 173, 114, 0.045);
+      animation: orbit 18s ease-in-out infinite alternate;
+    }
+
+    .eyebrow,
+    .card-label {
+      margin: 0;
+      color: var(--accent);
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+    }
+
+    .hero h1 {
+      max-width: 730px;
+      margin: 0.8rem 0 0;
+      font-family: var(--serif);
+      font-size: clamp(3.2rem, 8vw, 6.7rem);
+      font-weight: 400;
+      letter-spacing: -0.055em;
+      line-height: 0.98;
+      animation: title-in 1.9s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+    }
+
+    .hero h1 span {
+      color: var(--accent);
+      font-style: italic;
+    }
+
+    .hero-copy {
+      max-width: 430px;
+      margin: 1.4rem 0 0;
+      color: var(--muted);
+      font-size: 1rem;
+      animation: title-in 1.8s 350ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+    }
+
+    .hero-meta {
+      padding-bottom: 0.3rem;
+      color: var(--muted);
+      font-size: 0.77rem;
+      letter-spacing: 0.13em;
+      text-align: right;
+      text-transform: uppercase;
+      white-space: nowrap;
+      animation: title-in 1.8s 650ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+    }
+
+    .hero-meta strong {
+      display: block;
+      margin-bottom: 0.25rem;
+      color: var(--text);
+      font-family: var(--serif);
+      font-size: 1.25rem;
+      font-weight: 400;
+      letter-spacing: 0;
+      text-transform: none;
+    }
+
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.025);
+      backdrop-filter: blur(12px);
+    }
+
+    .metric {
+      min-height: 125px;
+      padding: 1.35rem 1.7rem;
+      opacity: 0;
+      transform: translateY(24px) scale(0.98);
+      transition: opacity 1.7s ease, transform 1.7s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .metrics.in-view .metric {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+
+    .metrics.in-view .metric:nth-child(2) {
+      transition-delay: 250ms;
+    }
+
+    .metrics.in-view .metric:nth-child(3) {
+      transition-delay: 500ms;
+    }
+
+    .metric + .metric {
+      border-left: 1px solid var(--line);
+    }
+
+    .metric-value {
+      display: block;
+      color: var(--text);
+      font-family: var(--serif);
+      font-size: clamp(2.15rem, 4vw, 3.2rem);
+      line-height: 1.1;
+    }
+
+    .metric-name {
+      display: block;
+      margin-top: 0.55rem;
+      color: var(--muted);
+      font-size: 0.74rem;
+      letter-spacing: 0.11em;
+      text-transform: uppercase;
+    }
+
+    .section-heading {
+      display: flex;
+      align-items: end;
+      justify-content: space-between;
+      gap: 1rem;
+      margin: 5rem 0 1.3rem;
+    }
+
+    .section-heading h2 {
+      margin: 0;
+      font-family: var(--serif);
+      font-size: clamp(2rem, 4vw, 2.8rem);
+      font-weight: 400;
+      letter-spacing: -0.03em;
+      line-height: 1.1;
+    }
+
+    .section-heading p {
+      max-width: 420px;
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.87rem;
+      text-align: right;
+    }
+
+    .chart-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1rem;
+    }
+
+    .chart-card {
+      min-width: 0;
+      padding: clamp(1.2rem, 3vw, 2rem);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background:
+        linear-gradient(140deg, rgba(255, 255, 255, 0.035), transparent 55%),
+        var(--surface);
+      box-shadow: 0 18px 70px rgba(0, 0, 0, 0.13);
+      opacity: 0;
+      transform: translateY(20px);
+      transition: opacity 1.9s ease, transform 1.9s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .chart-card:nth-child(2) {
+      transition-delay: 250ms;
+    }
+
+    .chart-card:nth-child(3) {
+      transition-delay: 500ms;
+    }
+
+    .chart-card.in-view {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .chart-card .card-head,
+    .chart-card .chart-wrap,
+    .chart-card .donut-layout {
+      opacity: 0;
+      transform: translateY(20px);
+      transition: opacity 1.6s ease, transform 1.6s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .chart-card.in-view .card-head,
+    .chart-card.in-view .chart-wrap,
+    .chart-card.in-view .donut-layout {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .chart-card.in-view .card-head {
+      transition-delay: 350ms;
+    }
+
+    .chart-card.in-view .chart-wrap,
+    .chart-card.in-view .donut-layout {
+      transition-delay: 700ms;
+    }
+
+    .chart-card.wide {
+      grid-column: 1 / -1;
+    }
+
+    .card-head {
+      display: flex;
+      align-items: start;
+      justify-content: space-between;
+      gap: 1rem;
+      margin-bottom: 1rem;
+    }
+
+    .card-head h3 {
+      margin: 0.25rem 0 0;
+      font-family: var(--serif);
+      font-size: 1.55rem;
+      font-weight: 400;
+    }
+
+    .card-label {
+      color: var(--muted);
+      font-size: 0.62rem;
+    }
+
+    .chart-note {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.78rem;
+    }
+
+    .chart-wrap {
+      width: 100%;
+      margin-top: 1.1rem;
+    }
+
+    svg.chart {
+      display: block;
+      width: 100%;
+      height: auto;
+      overflow: visible;
+    }
+
+    .chart text {
+      fill: var(--muted);
+      font-family: Arial, Helvetica, sans-serif;
+      font-size: 12px;
+    }
+
+    .chart .value-label {
+      fill: var(--text);
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .chart .grid-line {
+      stroke: rgba(255, 255, 255, 0.09);
+      stroke-dasharray: 3 6;
+    }
+
+    .bar-fill {
+      transform: scaleX(0);
+      transform-box: fill-box;
+      transform-origin: left center;
+      transition: transform 2.7s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .in-view .bar-fill {
+      transform: scaleX(1);
+    }
+
+    .donut-segment {
+      transform: rotate(-90deg);
+      transform-origin: 50% 50%;
+      stroke-dasharray: 0 452.39;
+      transition: stroke-dasharray 2.8s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .in-view .donut-segment {
+      stroke-dasharray: var(--segment-dasharray);
+    }
+
+    .donut-layout {
+      display: grid;
+      grid-template-columns: minmax(130px, 0.9fr) minmax(150px, 1.1fr);
+      align-items: center;
+      gap: clamp(0.75rem, 3vw, 2.5rem);
+      min-height: 245px;
+    }
+
+    .donut-wrap {
+      position: relative;
+      width: min(100%, 240px);
+      margin: auto;
+    }
+
+    .donut-center {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      align-content: center;
+      justify-items: center;
+      pointer-events: none;
+      text-align: center;
+    }
+
+    .donut-center strong {
+      font-family: var(--serif);
+      font-size: 2.4rem;
+      font-weight: 400;
+      line-height: 1;
+    }
+
+    .donut-center span {
+      margin-top: 0.4rem;
+      color: var(--muted);
+      font-size: 0.65rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+
+    .legend {
+      display: grid;
+      gap: 0.8rem;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .legend li {
+      display: grid;
+      grid-template-columns: 10px 1fr auto;
+      align-items: center;
+      gap: 0.65rem;
+      color: var(--muted);
+      font-size: 0.82rem;
+      opacity: 0;
+      transform: translateX(18px);
+      transition: opacity 1.3s ease, transform 1.3s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .in-view .legend li {
+      opacity: 1;
+      transform: translateX(0);
+    }
+
+    .in-view .legend li:nth-child(1) {
+      transition-delay: 1s;
+    }
+
+    .in-view .legend li:nth-child(2) {
+      transition-delay: 1.2s;
+    }
+
+    .in-view .legend li:nth-child(3) {
+      transition-delay: 1.4s;
+    }
+
+    .in-view .legend li:nth-child(4) {
+      transition-delay: 1.6s;
+    }
+
+    .legend strong {
+      color: var(--text);
+      font-size: 0.8rem;
+    }
+
+    .legend-swatch {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+    }
+
+    .source-note {
+      display: flex;
+      justify-content: space-between;
+      gap: 1rem;
+      margin: 3.5rem 0 2.5rem;
+      padding-top: 1rem;
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      font-size: 0.73rem;
+    }
+
+    .source-note a {
+      text-decoration-color: rgba(155, 155, 168, 0.4);
+      text-underline-offset: 0.2em;
+    }
+
+    .replay-button {
+      padding: 0.45rem 0.7rem;
+      border: 1px solid var(--line);
+      border-radius: 5px;
+      color: var(--muted);
+      background: transparent;
+      cursor: pointer;
+      font-size: 0.72rem;
+      transition: border-color 180ms ease, color 180ms ease;
+    }
+
+    .replay-button:hover,
+    .replay-button:focus-visible {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    @keyframes title-in {
+      from {
+        opacity: 0;
+        transform: translateY(20px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    @keyframes orbit {
+      from {
+        transform: translate3d(0, 0, 0) scale(0.96);
+      }
+      to {
+        transform: translate3d(-18px, 12px, 0) scale(1.04);
+      }
+    }
+
+    @media (max-width: 700px) {
+      main {
+        width: min(100% - 2rem, 560px);
+      }
+
+      .hero {
+        grid-template-columns: 1fr;
+        gap: 1.5rem;
+        min-height: 0;
+        padding: 5rem 0 2.5rem;
+      }
+
+      .hero-meta {
+        display: flex;
+        align-items: baseline;
+        gap: 0.65rem;
+        text-align: left;
+      }
+
+      .hero-meta strong {
+        display: inline;
+        margin: 0;
+      }
+
+      .hero-meta span {
+        font-size: 0.68rem;
+      }
+
+      .hero::after {
+        top: 13%;
+        right: -14%;
+        width: 58vw;
+      }
+
+      .chart-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .chart-card.wide {
+        grid-column: auto;
+      }
+
+      .section-heading {
+        align-items: start;
+        flex-direction: column;
+        margin-top: 3.8rem;
+      }
+
+      .section-heading p {
+        text-align: left;
+      }
+
+      .topbar-right {
+        gap: 0.8rem;
+        font-size: 0.65rem;
+      }
+    }
+
+    @media (max-width: 420px) {
+      .metrics {
+        grid-template-columns: 1fr;
+      }
+
+      .metric {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        min-height: 0;
+        padding: 0.9rem 1.1rem;
+      }
+
+      .metric + .metric {
+        border-top: 1px solid var(--line);
+        border-left: 0;
+      }
+
+      .metric-value {
+        font-size: 2rem;
+      }
+
+      .metric-name {
+        margin: 0;
+        text-align: right;
+      }
+
+      .donut-layout {
+        grid-template-columns: 1fr;
+        gap: 1rem;
+      }
+
+      .donut-wrap {
+        width: 190px;
+      }
+
+      .legend {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .legend li {
+        font-size: 0.74rem;
+      }
+
+      .source-note {
+        flex-direction: column;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *,
+      *::before,
+      *::after {
+        scroll-behavior: auto !important;
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <a class="wordmark" href="index.html">Esther Gómez Sedeño</a>
+    <div class="topbar-right">
+      <span><i class="live-dot" aria-hidden="true"></i>Visualización de datos</span>
+      <a href="index.html">Volver al inicio</a>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero" aria-labelledby="page-title">
+      <div>
+        <p class="eyebrow">Jerez · Cádiz · Andalucía</p>
+        <h1 id="page-title">Personas,<br><span>en perspectiva.</span></h1>
+        <p class="hero-copy">Una mirada visual a la edad, la situación laboral y la distribución de las personas registradas en la tabla.</p>
+      </div>
+      <p class="hero-meta"><strong>Datos anónimos</strong><span>33 registros</span></p>
+    </section>
+
+    <section class="metrics" aria-label="Resumen de los datos">
+      <div class="metric">
+        <span class="metric-value" id="total-count">33</span>
+        <span class="metric-name">Personas analizadas</span>
+      </div>
+      <div class="metric">
+        <span class="metric-value" id="average-age">—</span>
+        <span class="metric-name">Edad media</span>
+      </div>
+      <div class="metric">
+        <span class="metric-value" id="city-count">4</span>
+        <span class="metric-name">Municipios</span>
+      </div>
+    </section>
+
+    <section aria-labelledby="distribution-title">
+      <div class="section-heading">
+        <h2 id="distribution-title">El mapa humano</h2>
+        <p>Cómo se distribuye la muestra entre los municipios, las edades y la actividad laboral.</p>
+      </div>
+
+      <div class="chart-grid">
+        <article class="chart-card" aria-labelledby="municipality-title">
+          <div class="card-head">
+            <div>
+              <p class="card-label">01 / Territorio</p>
+              <h3 id="municipality-title">Por municipio</h3>
+            </div>
+            <p class="chart-note">Personas</p>
+          </div>
+          <div class="chart-wrap" id="municipality-chart"></div>
+        </article>
+
+        <article class="chart-card" aria-labelledby="age-title">
+          <div class="card-head">
+            <div>
+              <p class="card-label">02 / Generaciones</p>
+              <h3 id="age-title">Por tramo de edad</h3>
+            </div>
+            <p class="chart-note">Años</p>
+          </div>
+          <div class="chart-wrap" id="age-chart"></div>
+        </article>
+
+        <article class="chart-card wide" aria-labelledby="employment-title">
+          <div class="card-head">
+            <div>
+              <p class="card-label">03 / Actividad</p>
+              <h3 id="employment-title">Situación laboral</h3>
+            </div>
+            <p class="chart-note">Distribución de la muestra</p>
+          </div>
+          <div class="donut-layout">
+            <div class="donut-wrap" id="employment-chart"></div>
+            <ul class="legend" id="employment-legend" aria-label="Leyenda de situación laboral"></ul>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <footer class="source-note">
+      <span>Fuente: <a href="datos/Datos%20anonimizados%20-%20Datos%20anonimizados.csv">tabla de datos anonimizados</a>. Los registros se agrupan por categorías equivalentes.</span>
+      <button class="replay-button" id="replay" type="button">↻&nbsp; Repetir animación</button>
+    </footer>
+  </main>
+
+  <script>
+    const records = [
+      ["Jerez de la Frontera", "Desempleada", 42],
+      ["Jerez de la Frontera", "Activo", 55],
+      ["Jerez de la Frontera", "Estudiante", 17],
+      ["Jerez de la Frontera", "Jubilado", 68],
+      ["Jerez de la Frontera", "Estudiante", 18],
+      ["Jerez de la Frontera", "Activo", 31],
+      ["Jerez de la Frontera", "Estudiante", 15],
+      ["Jerez de la Frontera", "Desempleado", 35],
+      ["Jerez de la Frontera", "Activa", 50],
+      ["Algeciras", "Jubilado", 64],
+      ["Algeciras", "Desempleada", 19],
+      ["Algeciras", "Jubilado", 77],
+      ["Algeciras", "Estudiante", 12],
+      ["Algeciras", "Activo", 37],
+      ["Algeciras", "Estudiante", 24],
+      ["Algeciras", "Activo", 46],
+      ["Algeciras", "Desempleada", 33],
+      ["Chiclana de la Frontera", "Activo", 56],
+      ["Chiclana de la Frontera", "Desempleada", 21],
+      ["Chiclana de la Frontera", "Activo", 28],
+      ["Chiclana de la Frontera", "Activa", 38],
+      ["Chiclana de la Frontera", "Estudiante", 10],
+      ["Chiclana de la Frontera", "Desempleada", 45],
+      ["Chiclana de la Frontera", "Activo", 23],
+      ["Chiclana de la Frontera", "Jubilada", 71],
+      ["San Fernando", "Activo", 34],
+      ["San Fernando", "Desempleada", 47],
+      ["San Fernando", "Estudiante", 16],
+      ["San Fernando", "Activa", 59],
+      ["San Fernando", "Activo", 27],
+      ["San Fernando", "Activa", 52],
+      ["San Fernando", "Activo", 25],
+      ["San Fernando", "Estudiante", 14]
+    ];
+
+    const colors = {
+      "Activo/a": "#d7ad72",
+      "Desempleado/a": "#9a8bdf",
+      "Estudiante": "#76a7cb",
+      "Jubilado/a": "#9bbd9a"
+    };
+
+    const municipalityCounts = new Map();
+    const ageCounts = new Map([
+      ["0–19", 0],
+      ["20–39", 0],
+      ["40–59", 0],
+      ["60+", 0]
+    ]);
+    const employmentCounts = new Map([
+      ["Activo/a", 0],
+      ["Desempleado/a", 0],
+      ["Estudiante", 0],
+      ["Jubilado/a", 0]
+    ]);
+
+    records.forEach(([municipality, situation, age]) => {
+      municipalityCounts.set(municipality, (municipalityCounts.get(municipality) || 0) + 1);
+
+      const ageGroup = age < 20 ? "0–19" : age < 40 ? "20–39" : age < 60 ? "40–59" : "60+";
+      ageCounts.set(ageGroup, ageCounts.get(ageGroup) + 1);
+
+      const category = situation.startsWith("Activ") ? "Activo/a"
+        : situation.startsWith("Desemplead") ? "Desempleado/a"
+        : situation.startsWith("Jubilad") ? "Jubilado/a"
+        : situation;
+      employmentCounts.set(category, employmentCounts.get(category) + 1);
+    });
+
+    const total = records.length;
+    const average = records.reduce((sum, record) => sum + record[2], 0) / total;
+    document.getElementById("total-count").textContent = total;
+    document.getElementById("average-age").textContent = average.toFixed(1);
+    document.getElementById("city-count").textContent = municipalityCounts.size;
+
+    function renderBars(containerId, entries, color, options) {
+      const width = 620;
+      const rowHeight = options.rowHeight;
+      const left = options.left;
+      const right = 54;
+      const top = 14;
+      const height = top + entries.length * rowHeight + 8;
+      const max = Math.max(...entries.map((entry) => entry[1]));
+      const barWidth = width - left - right;
+      const rows = entries.map(([label, value], index) => {
+        const y = top + index * rowHeight;
+        const fillWidth = (value / max) * barWidth;
+        return `
+          <text x="0" y="${y + 15}">${label}</text>
+          <rect x="${left}" y="${y}" width="${barWidth}" height="9" rx="4.5" fill="rgba(255,255,255,0.07)"></rect>
+          <rect class="bar-fill" x="${left}" y="${y}" width="${fillWidth}" height="9" rx="4.5" fill="${color}" style="transition-delay:${index * 180}ms"></rect>
+          <text class="value-label" x="${Math.min(left + fillWidth + 10, width - 18)}" y="${y + 9}">${value}</text>
+        `;
+      }).join("");
+
+      document.getElementById(containerId).innerHTML =
+        `<svg class="chart" viewBox="0 0 ${width} ${height}" role="img" aria-label="${options.label}">${rows}</svg>`;
+    }
+
+    renderBars(
+      "municipality-chart",
+      Array.from(municipalityCounts.entries()),
+      colors["Activo/a"],
+      { left: 190, rowHeight: 43, label: "Número de personas por municipio" }
+    );
+
+    renderBars(
+      "age-chart",
+      Array.from(ageCounts.entries()),
+      colors["Desempleado/a"],
+      { left: 78, rowHeight: 49, label: "Número de personas por tramo de edad" }
+    );
+
+    function renderEmployment() {
+      const values = Array.from(employmentCounts.entries());
+      const radius = 72;
+      const circumference = 2 * Math.PI * radius;
+      let offset = 0;
+      const segments = values.map(([label, value]) => {
+        const length = (value / total) * circumference;
+        const segment = `
+          <circle class="donut-segment" cx="100" cy="100" r="${radius}" fill="none"
+            stroke="${colors[label]}" stroke-width="20"
+            stroke-dashoffset="${-offset}" style="--segment-dasharray:${length} ${circumference - length}"></circle>
+        `;
+        offset += length;
+        return segment;
+      }).join("");
+
+      document.getElementById("employment-chart").innerHTML = `
+        <svg class="chart" viewBox="0 0 200 200" role="img" aria-label="Distribución de la situación laboral">
+          <circle cx="100" cy="100" r="${radius}" fill="none" stroke="rgba(255,255,255,0.07)" stroke-width="20"></circle>
+          ${segments}
+        </svg>
+        <div class="donut-center"><strong>${total}</strong><span>personas</span></div>
+      `;
+
+      document.getElementById("employment-legend").innerHTML = values.map(([label, value]) => `
+        <li>
+          <span class="legend-swatch" style="background:${colors[label]}" aria-hidden="true"></span>
+          <span>${label}</span>
+          <strong>${value} · ${Math.round((value / total) * 100)}%</strong>
+        </li>
+      `).join("");
+    }
+
+    renderEmployment();
+
+    const animatedBlocks = Array.from(document.querySelectorAll(".metrics, .chart-card"));
+    if ("IntersectionObserver" in window) {
+      const observer = new IntersectionObserver((entries, currentObserver) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add("in-view");
+            currentObserver.unobserve(entry.target);
+          }
+        });
+      }, { threshold: 0.18 });
+      animatedBlocks.forEach((block) => observer.observe(block));
+    } else {
+      animatedBlocks.forEach((block) => block.classList.add("in-view"));
+    }
+
+    document.getElementById("replay").addEventListener("click", () => {
+      animatedBlocks.forEach((block) => block.classList.remove("in-view"));
+      window.requestAnimationFrame(() => {
+        window.requestAnimationFrame(() => {
+          animatedBlocks.forEach((block, index) => {
+            window.setTimeout(() => block.classList.add("in-view"), index * 350);
+          });
+        });
+      });
+    });
+  </script>
+</body>
+</html>
